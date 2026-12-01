@@ -71,6 +71,10 @@ export function searchPlaylistArgs(name: string): string[] {
   return ["catalog", "search", "--type", "playlist", "--json", "--", name]
 }
 
+export function searchTrackArgs(query: string): string[] {
+  return ["catalog", "search", "--type", "track", "--json", "--", query]
+}
+
 /** Plays tracks and episodes, or one album, artist or playlist. */
 export function playArgs(uris: string[], device: string): string[] {
   return ["player", "play", ...deviceFlag(device), "--json", "--", ...uris]

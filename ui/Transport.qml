@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "../lib/spotify.js" as Spotify
 
@@ -44,53 +45,62 @@ Column {
     foreground: transport.widget.fg
   }
 
+  NowPlaying {
+    widget: transport.widget
+    timeText: transport.timeText()
+  }
+
+  component TransportButton: Button {
+    required property int actionIndex
+    readonly property var action: transport.buttons[actionIndex]
+    readonly property string stopId: "transport:" + actionIndex
+
+    width: Style.space(actionIndex === 1 ? 50 : 38)
+    height: Style.space(actionIndex === 1 ? 40 : 36)
+    anchors.verticalCenter: parent.verticalCenter
+    iconText: action.glyph
+    iconSize: Style.font.title
+    tooltipText: transport.widget.t(action.tip)
+    bordered: actionIndex !== 3
+    active: action.on
+    background: actionIndex === 1 ? transport.widget.fg : "transparent"
+    foreground: actionIndex === 1 && !hot ? Commons.Color.background : transport.widget.fg
+    fontFamily: transport.widget.fontFamily
+    hasCursor: transport.widget.cursor.at(stopId)
+    onClicked: transport.widget.runTransport(actionIndex)
+    onHovered: function(isHovered) {
+      if (isHovered) {
+        transport.widget.cursor.hover(stopId)
+      }
+    }
+  }
+
   Item {
     width: parent.width
-    implicitHeight: buttonRow.implicitHeight
+    implicitHeight: Style.space(40)
 
     Row {
-      id: buttonRow
-      spacing: Style.spacing.xs
-      anchors.left: parent.left
+      anchors.centerIn: parent
+      height: parent.height
+      spacing: Style.space(9)
 
       Repeater {
-        model: transport.buttons
-
-        Button {
-          id: control
-
-          required property var modelData
+        model: 3
+        TransportButton {
           required property int index
-          readonly property string stopId: "transport:" + index
-
-          iconText: modelData.glyph
-          iconSize: Style.font.title
-          tooltipText: transport.widget.t(modelData.tip)
-          bordered: true
-          active: modelData.on
-          foreground: transport.widget.fg
-          fontFamily: transport.widget.fontFamily
-          hasCursor: transport.widget.cursor.at(stopId)
-          onClicked: transport.widget.runTransport(index)
-          onHovered: function(isHovered) {
-            if (isHovered) {
-              transport.widget.cursor.hover(control.stopId)
-            }
-          }
+          actionIndex: index
         }
       }
     }
 
-    SpotifyText {
-      widget: transport.widget
-      text: transport.timeText()
-      dim: true
-      font.pixelSize: Style.font.caption
-      font.bold: true
+    TransportButton {
       anchors.right: parent.right
-      anchors.rightMargin: Style.space(6)
-      anchors.verticalCenter: parent.verticalCenter
+      actionIndex: 3
     }
+  }
+
+  PanelSeparator {
+    foreground: transport.widget.fg
   }
 
   Item {
@@ -126,12 +136,6 @@ Column {
       foreground: transport.widget.fg
       outline: true
       opacity: transport.live.volume < 0 ? 0.45 : 1
-
-      onHasCursorChanged: {
-        if (hasCursor) {
-          transport.widget.reveal(volumeSurface)
-        }
-      }
 
       PanelSlider {
         id: slider

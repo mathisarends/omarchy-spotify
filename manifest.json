@@ -13,7 +13,7 @@
   },
   "barWidget": {
     "displayName": "Spotify",
-    "description": "One icon in the bar. Click for a keyboard-first panel: what is playing, transport and volume, the device it plays on and a searchable list of your playlists.",
+    "description": "One icon in the bar. Click for a keyboard-first panel: what is playing, transport and volume, Spotify Connect devices, your playlists and song search.",
     "category": "Media",
     "aliases": ["spotify", "music", "player"],
     "defaultSection": "right",
@@ -24,7 +24,7 @@
       "showLiked": true,
       "showTrack": false,
       "trackLength": 32,
-      "showHints": true,
+      "showHints": false,
       "spoti": "spoti",
       "keys": {}
     },
@@ -34,7 +34,7 @@
       { "key": "showLiked", "type": "boolean", "label": "Show liked songs", "defaultValue": true, "description": "Liked songs as the first row of the playlist list." },
       { "key": "showTrack", "type": "boolean", "label": "Show the track in the bar", "defaultValue": false, "description": "Title and artist next to the icon while something plays." },
       { "key": "trackLength", "type": "integer", "label": "Track text length", "min": 8, "max": 80, "step": 1, "defaultValue": 32, "description": "Longer bar text is cut with an ellipsis." },
-      { "key": "showHints", "type": "boolean", "label": "Show key hints", "defaultValue": true, "description": "The short shortcut line at the bottom of the panel." },
+      { "key": "showHints", "type": "boolean", "label": "Show key hints", "defaultValue": false, "description": "The short shortcut line at the bottom of the panel." },
       { "key": "spoti", "type": "string", "label": "spoti command", "defaultValue": "spoti", "description": "Name or full path of the spoti binary." }
     ]
   }

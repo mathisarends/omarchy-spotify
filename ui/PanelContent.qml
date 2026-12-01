@@ -15,7 +15,8 @@ SpotifyKeys {
   keymap: widget.keymap
   searching: widget.searching
   query: widget.query
-  implicitHeight: column.implicitHeight
+  implicitHeight: column.implicitHeight + footerHeight
+  readonly property real footerHeight: footer.visible ? footer.implicitHeight + Style.space(14) : 0
   anchors.fill: parent
 
   onActionRequested: function(action) {
@@ -124,6 +125,9 @@ SpotifyKeys {
     case "status":
       widget.runSetupAction(stop.index)
       break
+    case "tab":
+      selectTab(stop.index)
+      break
     case "transport":
       widget.runTransport(stop.index)
       break
@@ -150,6 +154,13 @@ SpotifyKeys {
 
   // ---- Search ----
 
+  function selectTab(index) {
+    widget.query = ""
+    widget.songMode = index === 1
+    playlists.resetScroll()
+    startSearch()
+  }
+
   function startSearch() {
     if (!client.connected) {
       return
@@ -170,10 +181,26 @@ SpotifyKeys {
 
   Connections {
     target: content.widget
+    function onOpenedChanged() {
+      if (content.widget.opened) {
+        scrollArea.contentItem.contentY = 0
+        playlists.resetScroll()
+      }
+    }
     function onQueryChanged() {
       // The best match moves to the top; keep the cursor there while typing.
       if (content.widget.searching) {
-        Qt.callLater(() => content.cursor.moveTo("pl:0"))
+        content.cursor.moveTo("pl:0")
+        playlists.resetScroll()
+      }
+    }
+  }
+
+  Connections {
+    target: content.client
+    function onTrackResultsChanged() {
+      if (content.widget.songMode && content.widget.searching && content.client.trackResults.length) {
+        content.cursor.moveTo("pl:0")
       }
     }
   }
@@ -181,7 +208,7 @@ SpotifyKeys {
   /** Scrolls just far enough to show the item under the cursor. */
   function reveal(item) {
     const flick = scrollArea.contentItem
-    if (!item || !flick || flick.contentY === undefined) {
+    if (!item || !flick || flick.contentY === undefined || flick.contentHeight <= flick.height) {
       return
     }
     const margin = Style.space(6)
@@ -190,7 +217,7 @@ SpotifyKeys {
     if (top < flick.contentY + margin) {
       flick.contentY = Math.max(0, top - margin)
     } else if (bottom > flick.contentY + flick.height - margin) {
-      flick.contentY = bottom + margin - flick.height
+      flick.contentY = Math.min(flick.contentHeight - flick.height, bottom + margin - flick.height)
     }
   }
 
@@ -202,7 +229,8 @@ SpotifyKeys {
 
   ScrollView {
     id: scrollArea
-    anchors.fill: parent
+    width: parent.width
+    height: Math.max(0, parent.height - content.footerHeight)
     clip: true
     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
     ScrollBar.vertical.policy: column.implicitHeight > height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
@@ -213,6 +241,7 @@ SpotifyKeys {
       spacing: Style.space(14)
 
       NowPlaying {
+        visible: !content.client.connected
         widget: content.widget
       }
 
@@ -231,16 +260,6 @@ SpotifyKeys {
         visible: !content.client.connected && content.client.status !== "loading"
       }
 
-      Transport {
-        widget: content.widget
-        visible: content.client.connected
-      }
-
-      DeviceSection {
-        widget: content.widget
-        visible: content.client.connected
-      }
-
       PlaylistSection {
         id: playlists
         widget: content.widget
@@ -248,22 +267,34 @@ SpotifyKeys {
         visible: content.client.connected
       }
 
-      SpotifyText {
+      DeviceSection {
         widget: content.widget
-        visible: content.client.connected && content.widget.showHints && text !== ""
-        text: content.hint
-        dim: true
-        opacity: 0.8
-        font.pixelSize: Style.font.caption
-        wrapMode: Text.Wrap
-        width: parent.width
-        horizontalAlignment: Text.AlignHCenter
+        visible: content.client.connected
       }
+    }
+  }
 
-      Item {
-        width: parent.width
-        height: Style.space(2)
-      }
+  Column {
+    id: footer
+    visible: content.client.connected
+    width: parent.width
+    anchors.bottom: parent.bottom
+    spacing: Style.space(8)
+
+    Transport {
+      widget: content.widget
+    }
+
+    SpotifyText {
+      widget: content.widget
+      visible: content.widget.showHints && text !== ""
+      text: content.hint
+      dim: true
+      opacity: 0.8
+      font.pixelSize: Style.font.caption
+      wrapMode: Text.Wrap
+      width: parent.width
+      horizontalAlignment: Text.AlignHCenter
     }
   }
 

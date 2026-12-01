@@ -7,9 +7,10 @@
 //   device         the "playing on" row; opens the device list
 //   dev:<i>        a device in the open list
 //   speaker        "set up this computer" when the open list is empty
-//   pl:<i>         a row of the (filtered) playlist list
+//   tab:<i>        playlists or catalog search
+//   pl:<i>         a playlist or catalog result
 
-export type StopType = "status" | "transport" | "volume" | "device" | "dev" | "speaker" | "pl" | ""
+export type StopType = "status" | "tab" | "transport" | "volume" | "device" | "dev" | "speaker" | "pl" | ""
 
 export interface Stop {
   type: StopType
@@ -43,17 +44,19 @@ export function cursorStops(layout: PanelLayout): string[] {
     return range("status", layout.statusActions)
   }
   return [
-    ...range("transport", TRANSPORT.length),
-    "volume",
+    "tab:0", "tab:1",
+    ...range("pl", layout.playlists),
     "device",
     ...deviceStops(layout),
-    ...range("pl", layout.playlists),
+    ...range("transport", TRANSPORT.length),
+    "volume",
   ]
 }
 
 export function parseStop(stop: string): Stop {
   const [type, index] = stop.split(":")
   switch (type) {
+    case "tab":
     case "status":
     case "transport":
     case "dev":
@@ -97,7 +100,7 @@ export function stepStop(stops: string[], current: string, delta: number, within
 /** h/l along a row of buttons (transport, setup); stays put at the ends. */
 export function sideStop(stops: string[], current: string, delta: number): string {
   const { type, index } = parseStop(current)
-  if (type !== "transport" && type !== "status") {
+  if (type !== "transport" && type !== "status" && type !== "tab") {
     return current
   }
   const next = `${type}:${index + delta}`

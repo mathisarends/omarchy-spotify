@@ -37,8 +37,7 @@
   "transport.next": "Next",
   "transport.shuffle": "Shuffle",
 
-  "devices.playingOn": "Playing on",
-  "devices.pick": "Choose where to play",
+  "devices.choose": "Choose device",
   "devices.none": "No active device",
   "devices.active": "active",
   "devices.restricted": "no remote control",
@@ -46,9 +45,12 @@
   "devices.empty": "No device online. Open Spotify on any device, or press Enter to turn this computer into a speaker with spotifyd.",
 
   "section.playlists": "Playlists",
-
-  "search.placeholder": "Press / to search",
-  "search.typing": "Type to filter, Enter to play",
+  "section.songs": "Search songs",
+  "search.placeholder": "Filter playlists",
+  "search.song": "Search by title or artist",
+  "search.prompt": "Search for a song title or artist.",
+  "search.loading": "Searching the Spotify catalog…",
+  "search.noSongs": "No matching songs.",
 
   "library.liked": "Liked songs",
   "library.likedDetail": "Your 50 most recent",

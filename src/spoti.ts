@@ -168,6 +168,28 @@ export function parsePlaylistPage(text: string): Page<Playlist> {
   return parsePage(text, parsePlaylist)
 }
 
+export interface TrackResult {
+  target: string
+  name: string
+  artist: string
+  durationMs: number
+}
+
+/** One page of track results from catalog search, in Spotify's relevance order. */
+export function parseTrackResults(text: string): TrackResult[] {
+  return parsePage(text, (raw) => {
+    if (!isRecord(raw)) {
+      return null
+    }
+    const target = cleanUri(raw.uri)
+    const name = cleanName(raw.name)
+    if (!target.startsWith("spotify:track:") || !name) {
+      return null
+    }
+    return { target, name, artist: names(raw.artists), durationMs: count(raw.duration_ms) }
+  }).items
+}
+
 /** The URIs of a list of items, such as saved tracks or search results. */
 export function parseUris(text: string): string[] {
   return parsePage(text, (raw) => (isRecord(raw) ? cleanUri(raw.uri) || null : null)).items

@@ -3,8 +3,8 @@ import qs.Commons
 import qs.Ui
 import "../lib/spotify.js" as Spotify
 
-// The user's playlists (and liked songs), filtered by a search line that
-// opens with /. Enter plays the row under the cursor.
+// Browse the user's playlists or search the catalog. Both tabs use the same
+// result list and keyboard cursor.
 Column {
   id: section
 
@@ -12,15 +12,23 @@ Column {
   property Item keyHandler: null
   readonly property var client: widget.client
   readonly property var rows: widget.visibleRows
+  readonly property string searchKey: Spotify.keyLabel(widget.keymap, "search")
 
   width: parent ? parent.width : 0
   spacing: Style.space(8)
+
+  function resetScroll() {
+    results.positionViewAtBeginning()
+  }
 
   function focusSearch() {
     filterInput.forceActiveFocus()
   }
 
   function detail(row) {
+    if (section.widget.songMode) {
+      return row.artist || ""
+    }
     if (row.liked) {
       return section.widget.t("library.likedDetail")
     }
@@ -34,34 +42,54 @@ Column {
     return parts.join(" · ")
   }
 
-  PanelSeparator {
-    foreground: section.widget.fg
-  }
+  Row {
+    spacing: Style.space(18)
+    Repeater {
+      model: ["section.playlists", "section.songs"]
+      Item {
+        id: tab
+        required property int index
+        required property string modelData
+        readonly property string stopId: "tab:" + index
+        readonly property bool selected: section.widget.songMode === (index === 1)
+        readonly property bool hasCursor: section.widget.cursor.at(stopId)
+        onHasCursorChanged: {
+          if (hasCursor) {
+            section.widget.reveal(tab)
+          }
+        }
+        implicitWidth: tabLabel.implicitWidth + Style.space(6)
+        implicitHeight: tabLabel.implicitHeight + Style.space(14)
 
-  Item {
-    width: parent.width
-    implicitHeight: header.implicitHeight
-
-    PanelSectionHeader {
-      id: header
-      text: section.widget.t("section.playlists")
-      foreground: section.widget.fg
-      fontFamily: section.widget.fontFamily
-      anchors.left: parent.left
-      anchors.verticalCenter: parent.verticalCenter
-    }
-
-    SpotifyText {
-      widget: section.widget
-      visible: section.client.playlistsLoaded
-      text: section.widget.query !== ""
-        ? section.widget.number(section.rows.length) + " / " + section.widget.number(section.widget.libraryRows.length)
-        : section.widget.number(section.widget.libraryRows.length)
-      dim: true
-      font.pixelSize: Style.font.caption
-      anchors.right: parent.right
-      anchors.rightMargin: Style.space(6)
-      anchors.verticalCenter: parent.verticalCenter
+        Rectangle {
+          anchors.fill: parent
+          color: "transparent"
+          border.width: tab.hasCursor ? 1 : 0
+          border.color: section.widget.fg
+        }
+        SpotifyText {
+          id: tabLabel
+          widget: section.widget
+          text: section.widget.t(tab.modelData)
+          dim: !tab.selected
+          font.bold: tab.selected
+          anchors.centerIn: parent
+        }
+        Rectangle {
+          visible: tab.selected
+          width: parent.width
+          height: Style.space(2)
+          anchors.bottom: parent.bottom
+          color: section.widget.fg
+        }
+        MouseArea {
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onEntered: section.widget.cursor.hover(tab.stopId)
+          onClicked: section.keyHandler.selectTab(tab.index)
+        }
+      }
     }
   }
 
@@ -70,10 +98,19 @@ Column {
     id: searchRow
 
     width: parent.width
-    implicitHeight: Math.max(searchIcon.implicitHeight, filterInput.implicitHeight) + Style.spacing.sm * 2
-    outline: true
-    current: section.widget.searching
+    implicitHeight: Math.max(Style.space(40), filterInput.implicitHeight + Style.spacing.sm * 2)
+    bordered: true
+    hasCursor: filterInput.activeFocus
     foreground: section.widget.fg
+
+    Rectangle {
+      anchors.fill: parent
+      visible: filterInput.activeFocus
+      color: "transparent"
+      border.width: Math.max(1, Style.space(2))
+      border.color: searchRow.accent
+      radius: searchRow.radius
+    }
 
     SpotifyText {
       id: searchIcon
@@ -95,7 +132,7 @@ Column {
       color: section.widget.fg
       font.family: section.widget.fontFamily
       font.pixelSize: Style.font.body
-      maximumLength: 64
+      maximumLength: Spotify.MAX_QUERY
       anchors.left: searchIcon.right
       anchors.leftMargin: Style.space(10)
       anchors.right: parent.right
@@ -122,7 +159,8 @@ Column {
     SpotifyText {
       widget: section.widget
       visible: filterInput.text === ""
-      text: section.widget.searching ? section.widget.t("search.typing") : section.widget.t("search.placeholder")
+      text: section.widget.songMode ? section.widget.t("search.song")
+        : (section.searchKey ? section.searchKey + "  " : "") + section.widget.t("search.placeholder")
       dim: true
       elide: Text.ElideRight
       anchors.left: filterInput.left
@@ -137,100 +175,128 @@ Column {
     }
   }
 
-  SpotifyText {
-    widget: section.widget
-    visible: text !== ""
-    text: !section.client.playlistsLoaded && section.widget.libraryRows.length <= (section.widget.showLiked ? 1 : 0)
-      ? section.widget.t("library.loading")
-      : (section.rows.length === 0
-        ? (section.widget.query !== "" ? section.widget.t("library.noMatch") : section.widget.t("library.empty"))
-        : "")
-    dim: true
-    wrapMode: Text.Wrap
+  ListView {
+    id: results
     width: parent.width
-    leftPadding: Style.space(8)
-  }
-
-  Column {
-    width: parent.width
+    height: Style.space(198)
+    clip: true
     spacing: Style.space(2)
+    boundsBehavior: Flickable.StopAtBounds
+    model: section.rows
+    highlightMoveDuration: 0
 
-    Repeater {
-      model: section.rows
+    readonly property var stop: Spotify.parseStop(section.widget.cursor.current)
+    currentIndex: section.widget.cursor.active && stop.type === "pl" ? stop.index : -1
+    onCurrentIndexChanged: {
+      if (currentIndex >= 0 && currentIndex < count) {
+        positionViewAtIndex(currentIndex, ListView.Contain)
+        section.widget.reveal(results)
+      }
+    }
 
-      CursorSurface {
-        id: row
+    SpotifyText {
+      widget: section.widget
+      width: parent.width
+      leftPadding: Style.space(8)
+      topPadding: Style.space(6)
+      dim: true
+      wrapMode: Text.Wrap
+      visible: results.count === 0
+      text: {
+        if (section.widget.songMode) {
+          if (!section.client.trackQuery) {
+            return section.widget.t("search.prompt")
+          }
+          if (section.client.trackSearchPending) {
+            return section.widget.t("search.loading")
+          }
+          return section.client.trackSearchError || section.widget.t("search.noSongs")
+        }
+        if (!section.client.playlistsLoaded) {
+          return section.widget.t("library.loading")
+        }
+        return section.widget.t(section.widget.query ? "library.noMatch" : "library.empty")
+      }
+    }
 
-        required property var modelData
-        required property int index
-        readonly property string stopId: "pl:" + index
-        readonly property bool playingHere: section.client.hasTrack && section.client.playback.contextUri !== "" && section.client.playback.contextUri === modelData.target
+    delegate: CursorSurface {
+      id: row
 
-        width: parent ? parent.width : 0
-        implicitHeight: labels.implicitHeight + Style.spacing.sm * 2
-        hasCursor: section.widget.cursor.at(stopId)
-        current: playingHere
-        foreground: section.widget.fg
+      required property var modelData
+      required property int index
+      readonly property string stopId: "pl:" + index
+      readonly property bool playingHere: section.client.hasTrack && modelData.target ===
+        (section.widget.songMode ? section.client.playback.uri : section.client.playback.contextUri)
 
-        onHasCursorChanged: {
-          if (hasCursor) {
-            section.widget.reveal(row)
+      width: results.width
+      implicitHeight: labels.implicitHeight + Style.space(12)
+      hasCursor: section.widget.cursor.at(stopId)
+      current: playingHere
+      foreground: section.widget.fg
+
+      MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onContainsMouseChanged: {
+          if (containsMouse) {
+            section.widget.cursor.hover(row.stopId)
           }
         }
+        onClicked: section.widget.playRow(row.modelData)
+      }
 
-        MouseArea {
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onContainsMouseChanged: {
-            if (containsMouse) {
-              section.widget.cursor.hover(row.stopId)
-            }
-          }
-          onClicked: section.widget.playRow(row.modelData)
+      SpotifyText {
+        id: rowIcon
+        widget: section.widget
+        text: row.playingHere && section.client.live.playing
+          ? Spotify.Glyph.play
+          : (section.widget.songMode ? Spotify.Glyph.spotify : (row.modelData.liked ? Spotify.Glyph.heart : Spotify.Glyph.playlist))
+        dim: !row.playingHere
+        width: Style.space(24)
+        horizontalAlignment: Text.AlignHCenter
+        anchors.left: parent.left
+        anchors.leftMargin: Style.space(6)
+        anchors.verticalCenter: parent.verticalCenter
+      }
+
+      Column {
+        id: labels
+        spacing: Style.space(1)
+        anchors.left: rowIcon.right
+        anchors.leftMargin: Style.space(10)
+        anchors.right: duration.left
+        anchors.rightMargin: Style.space(8)
+        anchors.verticalCenter: parent.verticalCenter
+
+        SpotifyText {
+          widget: section.widget
+          text: row.modelData.name
+          font.bold: row.playingHere
+          elide: Text.ElideRight
+          width: parent.width
         }
 
         SpotifyText {
-          id: rowIcon
           widget: section.widget
-          text: row.playingHere && section.client.live.playing
-            ? Spotify.Glyph.play
-            : (row.modelData.liked ? Spotify.Glyph.heart : Spotify.Glyph.playlist)
-          dim: !row.playingHere
-          width: Style.space(24)
-          horizontalAlignment: Text.AlignHCenter
-          anchors.left: parent.left
-          anchors.leftMargin: Style.space(6)
-          anchors.verticalCenter: parent.verticalCenter
+          visible: text !== ""
+          text: section.detail(row.modelData)
+          dim: true
+          font.pixelSize: Style.font.caption
+          elide: Text.ElideRight
+          width: parent.width
         }
+      }
 
-        Column {
-          id: labels
-          spacing: Style.space(1)
-          anchors.left: rowIcon.right
-          anchors.leftMargin: Style.space(10)
-          anchors.right: parent.right
-          anchors.rightMargin: Style.space(8)
-          anchors.verticalCenter: parent.verticalCenter
-
-          SpotifyText {
-            widget: section.widget
-            text: row.modelData.name
-            font.bold: row.playingHere
-            elide: Text.ElideRight
-            width: parent.width
-          }
-
-          SpotifyText {
-            widget: section.widget
-            visible: text !== ""
-            text: section.detail(row.modelData)
-            dim: true
-            font.pixelSize: Style.font.caption
-            elide: Text.ElideRight
-            width: parent.width
-          }
-        }
+      SpotifyText {
+        id: duration
+        widget: section.widget
+        dim: true
+        text: section.widget.songMode && row.modelData.durationMs > 0 ? Spotify.formatTime(row.modelData.durationMs) : ""
+        font.pixelSize: Style.font.caption
+        anchors.right: parent.right
+        anchors.rightMargin: Style.space(8)
+        anchors.verticalCenter: parent.verticalCenter
       }
     }
   }

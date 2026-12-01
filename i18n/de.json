@@ -37,8 +37,7 @@
   "transport.next": "Weiter",
   "transport.shuffle": "Zufall",
 
-  "devices.playingOn": "Spielt auf",
-  "devices.pick": "Wähle, wo gespielt wird",
+  "devices.choose": "Gerät wählen",
   "devices.none": "Kein aktives Gerät",
   "devices.active": "aktiv",
   "devices.restricted": "keine Fernsteuerung",
@@ -46,9 +45,12 @@
   "devices.empty": "Kein Gerät online. Öffne Spotify auf einem Gerät oder drücke Enter, um diesen Rechner mit spotifyd zum Lautsprecher zu machen.",
 
   "section.playlists": "Playlists",
-
-  "search.placeholder": "/ zum Suchen",
-  "search.typing": "Tippen zum Filtern, Enter zum Abspielen",
+  "section.songs": "Songs suchen",
+  "search.placeholder": "Playlists filtern",
+  "search.song": "Titel oder Interpret suchen",
+  "search.prompt": "Suche nach einem Songtitel oder Interpreten.",
+  "search.loading": "Suche im Spotify-Katalog …",
+  "search.noSongs": "Keine passenden Songs gefunden.",
 
   "library.liked": "Lieblingssongs",
   "library.likedDetail": "Deine letzten 50",
