@@ -32,7 +32,7 @@ This does three things:
 
 ### Step by step
 
-1. Install spoti: `bash install.sh --spoti-only`, or `go install github.com/mathisarends/spoti@v0.2.0`.
+1. Install spoti: `bash install.sh --spoti-only`, or `go install github.com/mathisarends/spoti@v0.3.0`.
 2. Add the widget: `omarchy plugin add https://github.com/mathisarends/omarchy-spotify --enable`.
 3. Connect Spotify with `bash install.sh --connect`, or use the panel's **Connect Spotify** button.
 
@@ -213,8 +213,9 @@ library, `lib/spotify.js`.
 
 All Spotify traffic goes through spoti and the Spotify Web API (Spotify Connect):
 
-- **Commands** such as `spoti play --json -- <uri>` go through a short queue.
+- **Commands** such as `spoti player play --json -- <uri>` go through a short queue.
   - Repeated presses of the same kind (volume, skip) merge into one.
+  - spoti 0.3 only takes URIs and device ids and never picks a device, so names and the device to start on are looked up first, as steps of the same command.
   - Commands are spaced 120 ms apart, which keeps a burst of keys under Spotify's rate limit.
 - **Changes show at once.** Play state, volume and shuffle update immediately and are confirmed by a read half a second later.
 - **Reads are cheap.**
@@ -222,8 +223,8 @@ All Spotify traffic goes through spoti and the Spotify Web API (Spotify Connect)
   - Otherwise every 15 s while playing and 30 s while paused, plus right after the current track ends.
   - Playlists load once and again after 10 minutes, 50 per page, up to 1000.
 - **Errors**
-  - spoti's exit codes tell "not installed", "not connected" and "offline" apart, and the panel offers the fix.
-  - spoti's error reasons (no active device, Premium required, rate limited) show as one short line.
+  - spoti's exit codes tell "not installed", "wrong version", "not connected" and "offline" apart, and the panel offers the fix.
+  - spoti's error codes (no active device, Premium required, rate limited) show as one short line.
   - "No active device" opens the device list.
 - **Several monitors:** one instance talks to Spotify and shares its state with the others.
 
@@ -232,7 +233,7 @@ Panel.qml              settings, bar icon, panel, actions
 ui/SpotifyClient.qml   runs spoti, holds playback, devices and playlists
 ui/PanelContent.qml    the panel and its keys
 ui/*.qml               one file per part of the panel
-src/*.ts               parsing, commands, filter, keymap, cursor; tested with node --test
+src/*.ts               parsing, commands and their steps, filter, keymap, cursor; tested with node --test
 i18n/*.json            translations (English, German)
 install.sh             spoti, plugin, Spotify sign-in, spotifyd
 ```

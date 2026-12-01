@@ -7,6 +7,8 @@
 
   "status.missing.title": "spoti ist nicht installiert",
   "status.missing.detail": "Dieses Widget spricht über das spoti-CLI mit Spotify. Installiere es, das Panel erkennt es von selbst.",
+  "status.outdated.title": "spoti passt nicht zu diesem Widget",
+  "status.outdated.detail": "Dieses Widget braucht spoti 0.3. Aktualisiere es, das Panel erkennt es von selbst.",
   "status.notConfigured.title": "Nicht mit Spotify verbunden",
   "status.notConfigured.detail": "Verbinde dein Spotify-Konto einmalig im Terminal, das sich öffnet. Du brauchst eine kostenlose Spotify-Developer-App; das Skript führt dich hindurch.",
   "status.unreachable.title": "Spotify nicht erreichbar",
@@ -15,15 +17,19 @@
   "status.error.detail": "Die Meldung unten kommt direkt von spoti.",
 
   "action.install": "spoti installieren",
+  "action.update": "spoti aktualisieren",
   "action.connect": "Spotify verbinden",
   "action.retry": "Erneut versuchen",
 
   "error.generic": "Das hat nicht geklappt. Versuch es gleich noch einmal.",
   "error.noDevice": "Kein aktives Gerät. Wähle unten eins oder starte Spotify irgendwo.",
+  "error.deviceNotFound": "Dieses Gerät ist nicht online. Wähle unten eins.",
   "error.premium": "Spotify erlaubt Fernsteuerung nur mit Premium.",
   "error.rateLimited": "Spotify bittet um eine Pause. Versuch es in ein paar Sekunden.",
+  "error.quotaExceeded": "Das Anfragekontingent der Spotify-App ist aufgebraucht. Versuch es später noch einmal.",
   "error.network": "Spotify ist gerade nicht erreichbar.",
   "error.noLiked": "Keine Lieblingssongs zum Abspielen.",
+  "error.noPlaylist": "Keine Playlist mit diesem Namen.",
 
   "transport.previous": "Zurück",
   "transport.play": "Abspielen",

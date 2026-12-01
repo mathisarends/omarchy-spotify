@@ -13,11 +13,11 @@ Item {
   property string spoti: "spoti"
   property bool leader: false
   property bool panelOpen: false
-  // Played on when nothing is active yet; "" lets Spotify (or spoti) choose.
+  // Played on when nothing is active yet; "" means the only device online.
   property string preferredDevice: ""
   property bool showLiked: true
   property string likedName: ""
-  // Friendlier words for spoti's error reasons, plus "generic".
+  // Friendlier words for spoti's error codes and the widget's own, plus "generic".
   property var messages: ({})
 
   // ---- What Spotify reported ----
@@ -48,9 +48,9 @@ Item {
 
   // ---- Playback ----
 
-  /** The device to name in `play`: only needed while nothing is active. */
-  function playDevice() {
-    return playback.device ? "" : preferredDevice
+  /** Where to start playback; a device is only looked up while nothing is active. */
+  function start() {
+    return { active: playback.device !== null, preferred: preferredDevice }
   }
 
   function showChange(patch) {
@@ -64,10 +64,10 @@ Item {
     }
     if (live.playing) {
       showChange({ playing: false })
-      send("playback", Spotify.pauseArgs())
+      send("playback", { args: Spotify.pauseArgs() })
     } else {
       showChange({ playing: true })
-      send("playback", Spotify.resumeArgs(playDevice()))
+      send("playback", Spotify.resumeStep(start()))
     }
   }
 
@@ -87,7 +87,7 @@ Item {
     if (!connected) {
       return
     }
-    send("", Spotify.skipArgs(forward))
+    send("", { args: Spotify.skipArgs(forward) })
   }
 
   function setVolume(value) {
@@ -96,7 +96,7 @@ Item {
     }
     const percent = Spotify.clampPercent(value)
     showChange({ volume: percent })
-    send("volume", Spotify.volumeArgs(percent))
+    send("volume", { args: Spotify.volumeArgs(percent) })
   }
 
   function nudgeVolume(delta) {
@@ -120,7 +120,7 @@ Item {
       return
     }
     showChange({ shuffle: on })
-    send("shuffle", Spotify.shuffleArgs(on))
+    send("shuffle", { args: Spotify.shuffleArgs(on) })
   }
 
   function toggleShuffle() {
@@ -128,53 +128,65 @@ Item {
   }
 
   function transfer(device) {
-    if (device) {
-      transferTo(device.id)
+    if (connected && device) {
+      send("transfer", { args: Spotify.transferArgs(device.id, live.playing) })
+      devicesLater.restart()
     }
   }
 
-  /** Moves playback to a device id or name; keeps playing if music was playing. */
+  /** Moves playback to a device by id or name; keeps playing if music was playing. */
   function transferTo(device) {
     if (!connected || !device) {
       return
     }
-    send("transfer", Spotify.transferArgs(device, live.playing))
+    send("transfer", Spotify.transferStep(device, live.playing))
     devicesLater.restart()
   }
 
   /** Plays a playlist URI, any other Spotify URI, a playlist name, or LIKED. */
-  function playTarget(target, shuffle) {
+  function playTarget(target) {
     if (!connected || !target) {
       return
     }
+    showChange({ playing: true })
+    send("play", playStep(target))
+  }
+
+  function playStep(target) {
     if (target === Spotify.LIKED) {
-      playLiked(shuffle)
-      return
+      return Spotify.likedStep(start())
     }
-    showChange({ playing: true })
-    send("play", Spotify.playArgs(Spotify.playTarget(target, playlists), playDevice(), shuffle === true))
+    if (target.startsWith("spotify:")) {
+      return Spotify.playStep([target], start())
+    }
+    const own = Spotify.findPlaylist(playlists, target)
+    return own ? Spotify.playStep([own.uri], start()) : Spotify.playNamedStep(target, start())
   }
 
-  property bool likedShuffle: false
+  // The step spoti is running, and the one its command goes on with.
+  property var step: null
+  property var nextStep: null
 
-  function playLiked(shuffle) {
-    likedShuffle = shuffle === true
-    showChange({ playing: true })
-    likedCall.start(Spotify.likedArgs())
-  }
-
-  function send(key, args) {
-    queue = Spotify.enqueue(queue, { key: key, args: args })
+  function send(key, step) {
+    queue = Spotify.enqueue(queue, { key: key, step: step })
     pump()
   }
 
   function pump() {
-    if (runner.busy || gapTimer.running || queue.length === 0) {
+    if (runner.busy || gapTimer.running) {
       return
     }
-    const next = queue[0]
-    queue = queue.slice(1)
-    runner.start(next.args)
+    // A started command finishes before the next one, so keys keep their order.
+    if (nextStep) {
+      step = nextStep
+      nextStep = null
+    } else if (queue.length > 0) {
+      step = queue[0].step
+      queue = queue.slice(1)
+    } else {
+      return
+    }
+    runner.start(step.args)
   }
 
   function flashError(message) {
@@ -183,13 +195,16 @@ Item {
   }
 
   function failed(code, err) {
-    const error = Spotify.parseError(err)
-    flashError(Spotify.errorText(error, messages))
+    report(Spotify.parseError(err))
     // A dropped login or network shows in the panel; a missing device opens the list.
     if (Spotify.statusForExit(code) !== "error") {
       refresh()
     }
-    if (error.reason === "no_active_device" || /no (active )?spotify device/i.test(error.message)) {
+  }
+
+  function report(error) {
+    flashError(Spotify.errorText(error, messages))
+    if (error.code === "no_active_device" || error.code === "device_not_found") {
       refreshDevices()
       deviceNeeded()
     }
@@ -227,15 +242,15 @@ Item {
   }
 
   property var playlistBuffer: []
-  property int playlistOffset: 0
+  property int playlistPages: 0
 
   function loadPlaylists() {
     if (!connected || playlistsCall.busy) {
       return
     }
     playlistBuffer = []
-    playlistOffset = 0
-    playlistsCall.start(Spotify.playlistPageArgs(0, Spotify.PAGE_SIZE))
+    playlistPages = 0
+    playlistsCall.start(Spotify.playlistPageArgs("", Spotify.PAGE_SIZE))
   }
 
   function schedulePoll() {
@@ -345,10 +360,9 @@ Item {
       }
       const page = Spotify.parsePlaylistPage(out)
       client.playlistBuffer = Spotify.mergePlaylists(client.playlistBuffer, page.items)
-      const next = Spotify.nextOffset(client.playlistOffset, Spotify.PAGE_SIZE, page.total, Spotify.MAX_PLAYLISTS)
-      if (next >= 0) {
-        client.playlistOffset = next
-        playlistsCall.start(Spotify.playlistPageArgs(next, Spotify.PAGE_SIZE))
+      client.playlistPages += 1
+      if (page.next && client.playlistPages < Spotify.MAX_PAGES) {
+        playlistsCall.start(Spotify.playlistPageArgs(page.next, Spotify.PAGE_SIZE))
         return
       }
       client.playlists = client.playlistBuffer
@@ -359,30 +373,23 @@ Item {
   }
 
   SpotiCall {
-    id: likedCall
-    spoti: client.spoti
-    onDone: function(code, out, err) {
-      if (code !== 0) {
-        client.failed(code, err)
-        return
-      }
-      const uris = Spotify.parseTrackUris(out)
-      if (uris.length === 0) {
-        client.flashError(client.messages.noLiked || "")
-        return
-      }
-      client.send("play", Spotify.playArgs({ kind: "uris", uris: uris }, client.playDevice(), client.likedShuffle))
-    }
-  }
-
-  SpotiCall {
     id: runner
     spoti: client.spoti
     onDone: function(code, out, err) {
       if (code !== 0) {
         client.failed(code, err)
+      } else if (client.step.next) {
+        const next = client.step.next(out)
+        if (Spotify.isStep(next)) {
+          client.nextStep = next
+        } else {
+          client.report(next)
+        }
       }
       gapTimer.restart()
+      if (client.nextStep) {
+        return
+      }
       // Spotify takes a moment to report a change; look shortly after.
       readSoon.restart()
     }

@@ -95,7 +95,7 @@ ShellIpc {
     if (!uri && text === "") {
       return "unknown"
     }
-    ipc.client.playTarget(uri || (text.toLowerCase() === Spotify.LIKED ? Spotify.LIKED : text), false)
+    ipc.client.playTarget(uri || (text.toLowerCase() === Spotify.LIKED ? Spotify.LIKED : text))
     return "ok"
   }
 
@@ -104,7 +104,7 @@ ShellIpc {
   }
 
 
-  /** A device by id, name, or a unique part of its name (spoti matches it). */
+  /** A device by id, name, or a unique part of its name. */
   function device(name: string): string {
     if (!ipc.client.connected) {
       return ipc.client.status

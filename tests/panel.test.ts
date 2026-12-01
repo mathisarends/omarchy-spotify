@@ -6,7 +6,7 @@ import { describe, it } from "node:test"
 
 import { clampStop, cursorStops, parseStop, sideStop, stepStop } from "../src/cursor.ts"
 import { filterByName, foldText } from "../src/filter.ts"
-import { LIKED, findPlaylist, libraryRows, playTarget } from "../src/library.ts"
+import { LIKED, findPlaylist, libraryRows } from "../src/library.ts"
 import { formatTime, liveState, nextPollMs, nudgedVolume, progressAt, withOverride } from "../src/overrides.ts"
 import { emptyPlayback } from "../src/spoti.ts"
 import type { Playlist } from "../src/spoti.ts"
@@ -71,8 +71,8 @@ describe("cursor", () => {
 
 describe("library", () => {
   const playlists: Playlist[] = [
-    { id: "a", name: "Focus", uri: "spotify:playlist:a", owner: "Me", tracks: 3 },
-    { id: "b", name: "Run", uri: "spotify:playlist:b", owner: "", tracks: 0 },
+    { name: "Focus", uri: "spotify:playlist:a", owner: "Me", tracks: 3 },
+    { name: "Run", uri: "spotify:playlist:b", owner: "", tracks: 0 },
   ]
 
   it("puts liked songs first when shown", () => {
@@ -80,13 +80,11 @@ describe("library", () => {
     assert.equal(libraryRows(playlists, false, "Liked").length, 2)
   })
 
-  it("resolves what to play", () => {
-    assert.equal(findPlaylist(playlists, "focus")?.id, "a")
-    assert.deepEqual(playTarget("spotify:album:z", playlists), { kind: "uri", uri: "spotify:album:z" })
-    assert.deepEqual(playTarget("RUN", playlists), { kind: "uri", uri: "spotify:playlist:b" })
-    assert.deepEqual(playTarget("Unknown", playlists), { kind: "name", name: "Unknown" })
+  it("finds a playlist by its whole name", () => {
+    assert.equal(findPlaylist(playlists, " focus ")?.uri, "spotify:playlist:a")
+    assert.equal(findPlaylist(playlists, "foc"), null)
+    assert.equal(findPlaylist(playlists, ""), null)
   })
-
 })
 
 describe("optimistic state", () => {

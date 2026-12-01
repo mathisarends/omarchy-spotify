@@ -1,7 +1,6 @@
 // The playlist list in the panel: your liked songs on top, then every
 // playlist you own or follow, in Spotify's order.
 
-import type { PlayTarget } from "./commands.ts"
 import type { Playlist } from "./spoti.ts"
 
 /** The target of the liked songs row. */
@@ -36,19 +35,5 @@ export function findPlaylist(playlists: Playlist[], name: string): Playlist | nu
   if (!key) {
     return null
   }
-  return playlists.find((playlist) => playlist.uri === name || playlist.name.toLowerCase() === key) ?? null
+  return playlists.find((playlist) => playlist.name.toLowerCase() === key) ?? null
 }
-
-/**
- * What a row or an IPC argument plays. A name becomes the URI of
- * your playlist with that name when it is loaded; spoti looks it up
- * otherwise. LIKED is handled by the caller, since it needs a lookup first.
- */
-export function playTarget(target: string, playlists: Playlist[]): PlayTarget {
-  if (target.startsWith("spotify:")) {
-    return { kind: "uri", uri: target }
-  }
-  const playlist = findPlaylist(playlists, target)
-  return playlist ? { kind: "uri", uri: playlist.uri } : { kind: "name", name: target }
-}
-

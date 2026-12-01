@@ -23,77 +23,81 @@ export const COMMAND_GAP_MS = 120
 /** How many liked songs "Liked Songs" plays: one page, newest first. */
 export const LIKED_LIMIT = 50
 
+/** Why a step stopped the chain; `code` is spoti's error code or one of the widget's own. */
+export interface Failure {
+  code: string
+  message: string
+}
+
+/** One spoti call. `next` reads what it printed and decides how to go on. */
+export interface Step {
+  args: string[]
+  next?: (out: string) => Step | Failure
+}
+
 export interface Command {
   /** Commands with the same key replace each other while they wait. */
   key: string
-  args: string[]
+  step: Step
 }
 
-/** What a playlist row or an IPC call plays. */
-export type PlayTarget =
-  | { kind: "uri"; uri: string }
-  | { kind: "uris"; uris: string[] }
-  | { kind: "name"; name: string }
+export function isStep(value: Step | Failure): value is Step {
+  return "args" in value
+}
 
-/** `--device <name>` when one is given. */
+/** `--device <id>` when one is given. */
 export function deviceFlag(device: string): string[] {
   return device ? ["--device", device] : []
 }
 
 export function statusArgs(): string[] {
-  return ["status", "--json"]
+  return ["player", "status", "--json"]
 }
 
 export function devicesArgs(): string[] {
   return ["device", "list", "--json"]
 }
 
-export function playlistPageArgs(offset: number, limit: number): string[] {
-  return ["playlist", "list", "--limit", String(limit), "--offset", String(offset), "--json"]
+/** `cursor` is the `next` of the page before, "" for the first page. */
+export function playlistPageArgs(cursor: string, limit: number): string[] {
+  return ["playlist", "list", "--limit", String(limit), ...(cursor ? ["--cursor", cursor] : []), "--json"]
 }
 
 export function likedArgs(): string[] {
-  return ["library", "list", "tracks", "--limit", String(LIKED_LIMIT), "--json"]
+  return ["library", "list", "--type", "track", "--limit", String(LIKED_LIMIT), "--json"]
 }
 
-/** Starts a target; `device` is only needed when nothing is active yet. */
-export function playArgs(target: PlayTarget, device: string, shuffle: boolean): string[] {
-  const extra = [...deviceFlag(device), ...(shuffle ? ["--shuffle"] : []), "--json"]
-  switch (target.kind) {
-    case "uri":
-      return ["play", ...extra, "--", target.uri]
-    case "uris":
-      return ["play", ...extra, "--", ...target.uris]
-    case "name":
-      // spoti plays your own playlist with this exact name first, else the
-      // top playlist in the catalog.
-      return ["play", "--type", "playlist", ...extra, "--", target.name]
-  }
+export function searchPlaylistArgs(name: string): string[] {
+  return ["catalog", "search", "--type", "playlist", "--json", "--", name]
+}
+
+/** Plays tracks and episodes, or one album, artist or playlist. */
+export function playArgs(uris: string[], device: string): string[] {
+  return ["player", "play", ...deviceFlag(device), "--json", "--", ...uris]
 }
 
 export function resumeArgs(device: string): string[] {
-  return ["play", ...deviceFlag(device), "--json"]
+  return ["player", "resume", ...deviceFlag(device), "--json"]
 }
 
 export function pauseArgs(): string[] {
-  return ["pause", "--json"]
+  return ["player", "pause", "--json"]
 }
 
 export function skipArgs(forward: boolean): string[] {
-  return [forward ? "next" : "prev", "--json"]
+  return ["player", forward ? "next" : "prev", "--json"]
 }
 
 export function volumeArgs(percent: number): string[] {
-  return ["volume", String(Math.max(0, Math.min(100, Math.round(percent)))), "--json"]
+  return ["player", "set", "--volume", String(Math.max(0, Math.min(100, Math.round(percent)))), "--json"]
 }
 
 export function shuffleArgs(on: boolean): string[] {
-  return ["shuffle", on ? "on" : "off", "--json"]
+  return ["player", "set", "--shuffle", on ? "on" : "off", "--json"]
 }
 
-/** `device` is an id, a name, or a unique part of a name. */
-export function transferArgs(device: string, play: boolean): string[] {
-  return ["device", "transfer", ...(play ? [] : ["--no-play"]), "--json", "--", device]
+export function transferArgs(deviceId: string, play: boolean): string[] {
+  return ["device", "transfer", ...(play ? [] : ["--no-play"]), "--json", "--", deviceId]
 }
 
 /** Adds a command; a waiting command with the same key is replaced in place. */

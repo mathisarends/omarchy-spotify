@@ -25,7 +25,7 @@ export function cleanId(value: unknown): string {
 
 const URI_KINDS = ["track", "episode", "album", "artist", "playlist", "show"]
 
-/** "spotify:<kind>:<id>" for a kind spoti can play, or "". */
+/** "spotify:<kind>:<id>" for a kind spoti knows, or "". */
 export function cleanUri(value: unknown): string {
   const match = /^spotify:([a-z]+):([A-Za-z0-9]{1,64})$/.exec(String(value ?? ""))
   return match && URI_KINDS.includes(match[1]) ? match[0] : ""
