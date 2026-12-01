@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
 import {
-  enqueue, likedArgs, pauseArgs, playArgs, playlistPageArgs, resumeArgs, searchPlaylistArgs, shuffleArgs, skipArgs,
+  enqueue, likedArgs, pauseArgs, playArgs, playlistPageArgs, resumeArgs, searchPlaylistArgs, searchTrackArgs, shuffleArgs, skipArgs,
   statusArgs, transferArgs, volumeArgs,
 } from "../src/commands.ts"
 import type { Command } from "../src/commands.ts"
@@ -31,6 +31,7 @@ describe("simple commands", () => {
     assert.deepEqual(shuffleArgs(true), ["player", "set", "--shuffle", "on", "--json"])
     assert.deepEqual(likedArgs(), ["library", "list", "--type", "track", "--limit", "50", "--json"])
     assert.deepEqual(searchPlaylistArgs("--evil"), ["catalog", "search", "--type", "playlist", "--json", "--", "--evil"])
+    assert.deepEqual(searchTrackArgs("-a song"), ["catalog", "search", "--type", "track", "--json", "--", "-a song"])
     assert.deepEqual(playlistPageArgs("", 50), ["playlist", "list", "--limit", "50", "--json"])
     assert.deepEqual(playlistPageArgs("50", 50), ["playlist", "list", "--limit", "50", "--cursor", "50", "--json"])
   })

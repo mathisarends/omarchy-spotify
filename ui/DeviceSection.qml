@@ -35,7 +35,7 @@ Column {
     id: header
 
     width: parent.width
-    implicitHeight: headerLabels.implicitHeight + Style.spacing.sm * 2
+    implicitHeight: Math.max(Style.space(34), deviceName.implicitHeight + Style.spacing.sm * 2)
     hasCursor: section.widget.cursor.at("device")
     current: section.open
     foreground: section.widget.fg
@@ -71,30 +71,27 @@ Column {
       anchors.verticalCenter: parent.verticalCenter
     }
 
-    Column {
-      id: headerLabels
-      spacing: Style.space(1)
+    SpotifyText {
+      id: deviceName
+      widget: section.widget
+      text: section.current ? section.current.name : section.widget.t("devices.none")
+      elide: Text.ElideRight
       anchors.left: headerIcon.right
       anchors.leftMargin: Style.space(10)
+      anchors.right: choose.left
+      anchors.rightMargin: Style.space(8)
+      anchors.verticalCenter: parent.verticalCenter
+    }
+
+    SpotifyText {
+      id: choose
+      widget: section.widget
+      text: section.widget.t("devices.choose")
+      dim: true
+      font.pixelSize: Style.font.caption
       anchors.right: chevron.left
       anchors.rightMargin: Style.space(6)
       anchors.verticalCenter: parent.verticalCenter
-
-      SpotifyText {
-        widget: section.widget
-        text: section.current ? section.current.name : section.widget.t("devices.none")
-        elide: Text.ElideRight
-        width: parent.width
-      }
-
-      SpotifyText {
-        widget: section.widget
-        text: section.current ? section.widget.t("devices.playingOn") : section.widget.t("devices.pick")
-        dim: true
-        font.pixelSize: Style.font.caption
-        elide: Text.ElideRight
-        width: parent.width
-      }
     }
 
     SpotifyText {

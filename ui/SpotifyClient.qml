@@ -31,6 +31,22 @@ Item {
   property var playlists: []
   property bool playlistsLoaded: false
   property real playlistsAt: 0
+
+  // Catalog results belong to the query on this panel, independently of other bars.
+  property string trackQuery: ""
+  property var trackResults: []
+  property string trackSearchError: ""
+  property bool trackSearchPending: false
+
+  onTrackQueryChanged: {
+    trackResults = []
+    trackSearchError = ""
+    trackSearchPending = trackQuery !== ""
+    searchDelay.stop()
+    if (trackSearchPending) {
+      searchDelay.restart()
+    }
+  }
   readonly property bool connected: status === "ok"
   readonly property bool hasTrack: playback.title !== ""
 
@@ -334,6 +350,41 @@ Item {
       if (client.readAgain) {
         client.readAgain = false
         client.refresh()
+      }
+    }
+  }
+
+  Timer {
+    id: searchDelay
+    interval: 300
+    onTriggered: client.searchTracks()
+  }
+
+  function searchTracks() {
+    if (trackQuery && !trackSearch.busy) {
+      trackSearch.requestedQuery = trackQuery
+      trackSearch.start(Spotify.searchTrackArgs(trackQuery))
+    }
+  }
+
+  SpotiCall {
+    id: trackSearch
+    property string requestedQuery: ""
+    spoti: client.spoti
+    onDone: function(code, out, err) {
+      if (requestedQuery !== client.trackQuery) {
+        // The latest debounce may have elapsed while this process was busy.
+        if (!searchDelay.running) {
+          client.searchTracks()
+        }
+        return
+      }
+      searchDelay.stop()
+      client.trackSearchPending = false
+      if (code === 0) {
+        client.trackResults = Spotify.parseTrackResults(out)
+      } else {
+        client.trackSearchError = Spotify.errorText(Spotify.parseError(err), client.messages)
       }
     }
   }

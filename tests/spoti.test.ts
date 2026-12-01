@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
 import {
-  errorText, mergePlaylists, parseDevices, parseError, parsePlayback, parsePlaylistPage, parseUris,
+  errorText, mergePlaylists, parseDevices, parseError, parsePlayback, parsePlaylistPage, parseTrackResults, parseUris,
   statusForExit,
 } from "../src/spoti.ts"
 import type { Playlist } from "../src/spoti.ts"
@@ -74,6 +74,21 @@ describe("parsePlayback", () => {
   it("drops context URIs spoti cannot play", () => {
     const text = ok({ context_uri: "spotify:user:me:collection", item: { name: "x" } })
     assert.equal(parsePlayback(text).contextUri, "")
+  })
+})
+
+describe("parseTrackResults", () => {
+  it("keeps playable tracks in catalog order with artists and duration", () => {
+    const data = ok({ items: [
+      { uri: "spotify:track:b", name: "Second", artists: [{ name: "A" }, { name: "B" }], duration_ms: 45000 },
+      null, { uri: "spotify:episode:x", name: "Episode" }, { uri: "spotify:track:c" },
+      { uri: "spotify:track:a", name: "First" },
+    ] })
+    assert.deepEqual(parseTrackResults(data), [
+      { target: "spotify:track:b", name: "Second", artist: "A, B", durationMs: 45000 },
+      { target: "spotify:track:a", name: "First", artist: "", durationMs: 0 },
+    ])
+    assert.deepEqual(parseTrackResults(ok({ items: [] })), [])
   })
 })
 

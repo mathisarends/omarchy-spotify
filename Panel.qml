@@ -28,7 +28,7 @@ Panel {
   readonly property bool showLiked: setting("showLiked", true) !== false
   readonly property bool showTrack: setting("showTrack", false) === true
   readonly property int trackLength: Util.clamp(Math.round(Number(setting("trackLength", 32)) || 32), 8, 80)
-  readonly property bool showHints: setting("showHints", true) !== false
+  readonly property bool showHints: setting("showHints", false) === true
   readonly property var keymap: Spotify.parseKeymap(setting("keys", null))
 
   // ---- Theme ----
@@ -73,6 +73,7 @@ Panel {
     leader: leadership.leader
     panelOpen: root.opened
     preferredDevice: root.preferredDevice
+    trackQuery: root.opened && root.songMode && connected ? root.query.trim() : ""
     messages: ({
       generic: root.t("error.generic"),
       no_active_device: root.t("error.noDevice"),
@@ -92,9 +93,10 @@ Panel {
 
   property string query: ""
   property bool searching: false
+  property bool songMode: false
 
   readonly property var libraryRows: Spotify.libraryRows(spotifyClient.playlists, root.showLiked, root.t("library.liked"))
-  readonly property var visibleRows: Spotify.filterByName(libraryRows, query)
+  readonly property var visibleRows: songMode ? spotifyClient.trackResults : Spotify.filterByName(libraryRows, query)
 
   property bool devicesOpen: false
 
@@ -284,10 +286,12 @@ Panel {
     if (!opened) {
       searching = false
       query = ""
+      songMode = false
+      devicesOpen = false
       return
     }
     spotifyClient.refreshAll(false)
-    panelCursor.reset("transport:1")
+    panelCursor.reset("pl:0")
   }
 
   KeyboardPanel {
@@ -298,7 +302,7 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: panel.loadedContent
-    contentWidth: panel.fittedContentWidth(Style.space(420))
+    contentWidth: panel.fittedContentWidth(Style.space(448))
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight, Style.space(680))
 
     content: PanelContent {

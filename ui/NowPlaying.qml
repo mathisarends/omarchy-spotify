@@ -1,49 +1,79 @@
 import QtQuick
 import qs.Commons
-import qs.Ui
 import "../lib/spotify.js" as Spotify
 
-// Top of the panel: what is playing and by whom. Text only, on purpose: no
-// cover art, nothing to look at for longer than a glance.
-PanelHero {
-  id: hero
+Item {
+  id: now
 
   required property var widget
+  property string timeText: ""
   readonly property var client: widget.client
-  readonly property var playback: client.playback
-
-  function heading() {
-    if (client.connected && client.hasTrack) {
-      return playback.title
-    }
-    return widget.t("title")
-  }
-
-  function describe() {
-    if (client.status === "loading") {
-      return widget.t("meta.loading")
-    }
+  readonly property string title: client.hasTrack && client.connected ? client.playback.title : widget.t("title")
+  readonly property string detail: {
     if (!client.connected) {
-      return widget.statusTitle
+      return client.status === "loading" ? widget.t("meta.loading") : widget.statusTitle
     }
     if (!client.hasTrack) {
       return widget.t("meta.nothing")
     }
-    return playback.artist
+    return [client.playback.artist, client.live.playing ? "" : widget.t("meta.paused")].filter(Boolean).join(" · ")
   }
 
-  title: heading()
-  meta: describe()
-  detail: client.connected && client.hasTrack && !client.live.playing ? widget.t("meta.paused") : ""
-  foreground: widget.fg
-  fontFamily: widget.fontFamily
-  iconOpacity: client.connected && client.live.playing ? 1 : 0.5
+  width: parent ? parent.width : 0
+  implicitHeight: Math.max(labels.implicitHeight, icon.implicitHeight, time.implicitHeight)
 
-  iconComponent: Component {
+  SpotifyText {
+    id: icon
+    widget: now.widget
+    text: Spotify.Glyph.spotify
+    opacity: now.client.live.playing ? 1 : 0.55
+    width: Style.space(24)
+    horizontalAlignment: Text.AlignHCenter
+    anchors.verticalCenter: parent.verticalCenter
+  }
+
+  Flow {
+    id: labels
+    anchors.left: icon.right
+    anchors.leftMargin: Style.space(8)
+    anchors.right: time.left
+    anchors.rightMargin: Style.space(8)
+    anchors.verticalCenter: parent.verticalCenter
+    spacing: Style.space(3)
+
     SpotifyText {
-      widget: hero.widget
-      text: Spotify.Glyph.spotify
-      font.pixelSize: Style.font.display
+      widget: now.widget
+      text: now.title
+      width: Math.min(implicitWidth, labels.width)
+      font.pixelSize: Style.font.title
+      font.bold: true
+      wrapMode: Text.Wrap
     }
+
+    SpotifyText {
+      widget: now.widget
+      text: now.detail ? "· " + now.detail : ""
+      visible: text !== ""
+      width: Math.min(implicitWidth, labels.width)
+      height: Math.max(implicitHeight, titleMetrics.height)
+      verticalAlignment: Text.AlignVCenter
+      dim: true
+      wrapMode: Text.Wrap
+      FontMetrics {
+        id: titleMetrics
+        font.family: now.widget.fontFamily
+        font.pixelSize: Style.font.title
+      }
+    }
+  }
+
+  SpotifyText {
+    id: time
+    widget: now.widget
+    text: now.timeText
+    dim: true
+    font.pixelSize: Style.font.caption
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
   }
 }

@@ -37,10 +37,10 @@ describe("cursor", () => {
 
   it("lists the stops top to bottom", () => {
     assert.deepEqual(cursorStops(layout), [
-      "transport:0", "transport:1", "transport:2", "transport:3", "volume", "device", "pl:0", "pl:1",
+      "tab:0", "tab:1", "pl:0", "pl:1", "device", "transport:0", "transport:1", "transport:2", "transport:3", "volume",
     ])
-    assert.deepEqual(cursorStops({ ...layout, devicesOpen: true }).slice(5, 8), ["device", "dev:0", "dev:1"])
-    assert.deepEqual(cursorStops({ ...layout, devicesOpen: true, devices: 0 }).slice(5, 7), ["device", "speaker"])
+    assert.deepEqual(cursorStops({ ...layout, devicesOpen: true }).slice(4, 7), ["device", "dev:0", "dev:1"])
+    assert.deepEqual(cursorStops({ ...layout, devicesOpen: true, devices: 0 }).slice(4, 6), ["device", "speaker"])
     assert.deepEqual(cursorStops({ ...layout, connected: false, statusActions: 2 }), ["status:0", "status:1"])
   })
 
@@ -54,15 +54,16 @@ describe("cursor", () => {
     const stops = cursorStops(layout)
     assert.equal(clampStop(stops, "pl:9"), "pl:1")
     assert.equal(clampStop(stops, "dev:1"), "device")
-    assert.equal(clampStop(stops, "status:0"), "transport:0")
+    assert.equal(clampStop(stops, "status:0"), "tab:0")
   })
 
   it("steps within a kind and sideways along rows", () => {
     const stops = cursorStops(layout)
-    assert.equal(stepStop(stops, "device", 1), "pl:0")
-    assert.equal(stepStop(stops, "pl:1", 1), "pl:1")
+    assert.equal(stepStop(stops, "device", 1), "transport:0")
+    assert.equal(stepStop(stops, "pl:1", 1), "device")
     assert.equal(stepStop(stops, "pl:0", -1, "pl"), "pl:0")
     assert.equal(stepStop(stops, "volume", 1, "pl"), "pl:0")
+    assert.equal(sideStop(stops, "tab:0", 1), "tab:1")
     assert.equal(sideStop(stops, "transport:1", 1), "transport:2")
     assert.equal(sideStop(stops, "transport:3", 1), "transport:3")
     assert.equal(sideStop(stops, "pl:0", 1), "pl:0")
