@@ -1,13 +1,15 @@
 // Reading what spoti prints: `--json` output, errors on stderr and exit
-// codes. See https://github.com/mathisarends/spoti#scripting-and-agents.
+// codes. See https://github.com/mathisarends/spoti#json-contract.
 
+import type { Failure } from "./commands.ts"
 import { cleanId, cleanName, cleanUri, clampPercent, isRecord, parseJson } from "./input.ts"
 
 export const MAX_PLAYLISTS = 1000
 export const PAGE_SIZE = 50
+export const MAX_PAGES = MAX_PLAYLISTS / PAGE_SIZE
 export const MAX_DEVICES = 32
 
-export type Status = "loading" | "ok" | "missing" | "notConfigured" | "unreachable" | "error"
+export type Status = "loading" | "ok" | "missing" | "outdated" | "notConfigured" | "unreachable" | "error"
 
 export interface Device {
   id: string
@@ -37,16 +39,17 @@ export interface Playback {
 }
 
 export interface Playlist {
-  id: string
   name: string
   uri: string
   owner: string
+  /** -1 when Spotify withholds the contents. */
   tracks: number
 }
 
-export interface SpotiError {
-  reason: string
-  message: string
+/** The `data` of a successful `{"ok": true, "data": ...}`. */
+function parseData(text: string): unknown {
+  const envelope = parseJson(text)
+  return isRecord(envelope) && envelope.ok === true ? envelope.data : undefined
 }
 
 export function emptyPlayback(): Playback {
@@ -94,19 +97,17 @@ export function parseDevice(raw: unknown): Device | null {
   }
 }
 
-/** `spoti status --json`. Nothing playing comes back as an empty object. */
+/** `spoti player status --json`. Without an active player every field but is_playing is null. */
 export function parsePlayback(text: string): Playback {
-  const state = parseJson(text)
+  const state = parseData(text)
   const playback = emptyPlayback()
   if (!isRecord(state)) {
     return playback
   }
   playback.device = parseDevice(state.device)
-  playback.shuffle = state.shuffle_state === true
-  playback.repeat = typeof state.repeat_state === "string" && state.repeat_state !== "" ? cleanName(state.repeat_state) : "off"
-  if (isRecord(state.context)) {
-    playback.contextUri = cleanUri(state.context.uri)
-  }
+  playback.shuffle = state.shuffle === "on"
+  playback.repeat = cleanName(state.repeat) || "off"
+  playback.contextUri = cleanUri(state.context_uri)
 
   const item = state.item
   if (!isRecord(item)) {
@@ -123,31 +124,25 @@ export function parsePlayback(text: string): Playback {
 
 /** `spoti device list --json`: active first, then by name. */
 export function parseDevices(text: string): Device[] {
-  const list = parseJson(text)
-  if (!Array.isArray(list)) {
-    return []
-  }
-  return list
-    .map(parseDevice)
-    .filter((device): device is Device => device !== null)
+  return parsePage(text, parseDevice).items
     .slice(0, MAX_DEVICES)
     .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name))
 }
 
 export interface Page<T> {
   items: T[]
-  total: number
+  /** The cursor of the page after this one, "" when this was the last. */
+  next: string
 }
 
 function parsePage<T>(text: string, parse: (raw: unknown) => T | null): Page<T> {
-  const page = parseJson(text)
+  const page = parseData(text)
   if (!isRecord(page) || !Array.isArray(page.items)) {
-    return { items: [], total: 0 }
+    return { items: [], next: "" }
   }
   return {
-    // Spotify sometimes hands out null entries; they are skipped.
     items: page.items.map(parse).filter((item): item is T => item !== null),
-    total: count(page.total),
+    next: typeof page.next === "string" ? page.next : "",
   }
 }
 
@@ -155,18 +150,16 @@ function parsePlaylist(raw: unknown): Playlist | null {
   if (!isRecord(raw)) {
     return null
   }
-  const id = cleanId(raw.id)
   const name = cleanName(raw.name)
-  const uri = cleanUri(raw.uri) || (id ? cleanUri(`spotify:playlist:${id}`) : "")
-  if (!id || !name || !uri) {
+  const uri = cleanUri(raw.uri)
+  if (!name || !uri) {
     return null
   }
   return {
-    id,
     name,
     uri,
-    owner: isRecord(raw.owner) ? cleanName(raw.owner.display_name) : "",
-    tracks: isRecord(raw.tracks) ? count(raw.tracks.total) : 0,
+    owner: isRecord(raw.owner) ? cleanName(raw.owner.name) : "",
+    tracks: typeof raw.item_count === "number" ? count(raw.item_count) : -1,
   }
 }
 
@@ -175,31 +168,27 @@ export function parsePlaylistPage(text: string): Page<Playlist> {
   return parsePage(text, parsePlaylist)
 }
 
-/** One page of `spoti library list tracks --json`, as track URIs. */
-export function parseTrackUris(text: string): string[] {
+/** The URIs of a list of items, such as saved tracks or search results. */
+export function parseUris(text: string): string[] {
   return parsePage(text, (raw) => (isRecord(raw) ? cleanUri(raw.uri) || null : null)).items
 }
 
-/** The offset of the page after the one at `offset`, or -1 when that was the last one wanted. */
-export function nextOffset(offset: number, pageSize: number, total: number, cap: number): number {
-  const next = offset + pageSize
-  return next < total && next < cap ? next : -1
-}
-
-/** A sentence for a failed command: spoti's own words, or a friendlier one for the usual reasons. */
-export function errorText(error: SpotiError, messages: Record<string, string>): string {
-  return messages[error.reason] || error.message || messages.generic || ""
+/** A sentence for a failed command: spoti's own words, or a friendlier one for the usual codes. */
+export function errorText(error: Failure, messages: Record<string, string>): string {
+  return messages[error.code] || error.message || messages.generic || ""
 }
 
 /** Adds a page, skipping playlists already there (Spotify may shift items between pages). */
 export function mergePlaylists(loaded: Playlist[], page: Playlist[]): Playlist[] {
-  const seen = new Set(loaded.map((playlist) => playlist.id))
-  return loaded.concat(page.filter((playlist) => !seen.has(playlist.id))).slice(0, MAX_PLAYLISTS)
+  const seen = new Set(loaded.map((playlist) => playlist.uri))
+  return loaded.concat(page.filter((playlist) => !seen.has(playlist.uri))).slice(0, MAX_PLAYLISTS)
 }
 
 // spoti's exit codes. 127 comes from the launcher when the binary is missing.
 const EXIT_STATUS: Record<number, Status> = {
   0: "ok",
+  // Usage: this spoti does not know the command, so it is another version.
+  2: "outdated",
   3: "notConfigured",
   4: "unreachable",
   127: "missing",
@@ -211,16 +200,17 @@ export function statusForExit(code: number): Status {
 
 /**
  * spoti prints `{"ok": false, "error": {...}}` on stderr with --json, and
- * `error: <message>` without; anything else falls back to the last line.
+ * `error: <message>` without or before 0.3; anything else falls back to the
+ * last line.
  */
-export function parseError(stderr: string): SpotiError {
+export function parseError(stderr: string): Failure {
   const lines = stderr.split("\n").map((line) => line.trim()).filter((line) => line !== "")
   for (const line of lines.slice().reverse()) {
     const value = parseJson(line)
     if (isRecord(value) && isRecord(value.error)) {
-      return { reason: cleanName(value.error.reason), message: cleanName(value.error.message) }
+      return { code: cleanName(value.error.code), message: cleanName(value.error.message) }
     }
   }
-  const last = lines[lines.length - 1] ?? ""
-  return { reason: "", message: cleanName(last.replace(/^error:\s*/, "")) }
+  const last = lines.find((line) => line.startsWith("error:")) ?? lines[lines.length - 1] ?? ""
+  return { code: "", message: cleanName(last.replace(/^error:\s*/, "")) }
 }

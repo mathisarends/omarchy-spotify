@@ -77,9 +77,12 @@ Panel {
       generic: root.t("error.generic"),
       no_active_device: root.t("error.noDevice"),
       premium_required: root.t("error.premium"),
+      device_not_found: root.t("error.deviceNotFound"),
       rate_limited: root.t("error.rateLimited"),
+      quota_exceeded: root.t("error.quotaExceeded"),
       network: root.t("error.network"),
       noLiked: root.t("error.noLiked"),
+      noPlaylist: root.t("error.noPlaylist"),
     })
     onSnapshotTaken: leadership.share(spotifyClient.snapshot())
     onDeviceNeeded: root.devicesOpen = true
@@ -116,7 +119,7 @@ Panel {
 
   function playRow(row) {
     if (row) {
-      spotifyClient.playTarget(row.target, false)
+      spotifyClient.playTarget(row.target)
     }
   }
 
@@ -161,6 +164,7 @@ Panel {
 
   readonly property var setupActions: ({
     missing: ["install", "retry"],
+    outdated: ["update", "retry"],
     notConfigured: ["connect", "retry"],
     unreachable: ["retry"],
     error: ["retry"],
@@ -173,6 +177,7 @@ Panel {
   function runSetupAction(index) {
     switch (setupActions[index]) {
     case "install":
+    case "update":
       presentInTerminal("bash " + Util.shellQuote(pluginFile("install.sh")) + " --spoti-only")
       break
     case "connect":

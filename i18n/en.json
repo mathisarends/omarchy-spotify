@@ -7,6 +7,8 @@
 
   "status.missing.title": "spoti is not installed",
   "status.missing.detail": "This widget talks to Spotify through the spoti CLI. Install it and the panel picks it up on its own.",
+  "status.outdated.title": "spoti does not match this widget",
+  "status.outdated.detail": "This widget needs spoti 0.3. Update it and the panel picks it up on its own.",
   "status.notConfigured.title": "Not connected to Spotify",
   "status.notConfigured.detail": "Connect your Spotify account once in the terminal that opens. You need a free Spotify developer app; the script walks you through it.",
   "status.unreachable.title": "Spotify not reachable",
@@ -15,15 +17,19 @@
   "status.error.detail": "The message below comes straight from spoti.",
 
   "action.install": "Install spoti",
+  "action.update": "Update spoti",
   "action.connect": "Connect Spotify",
   "action.retry": "Try again",
 
   "error.generic": "That did not work. Try again in a moment.",
   "error.noDevice": "No active device. Pick one below or start Spotify somewhere.",
+  "error.deviceNotFound": "That device is not online. Pick one below.",
   "error.premium": "Spotify only allows remote control with Premium.",
   "error.rateLimited": "Spotify asked to slow down. Try again in a few seconds.",
+  "error.quotaExceeded": "The Spotify app's request quota is used up. Try again later.",
   "error.network": "Spotify is not reachable right now.",
   "error.noLiked": "No liked songs to play.",
+  "error.noPlaylist": "No playlist with that name.",
 
   "transport.previous": "Previous",
   "transport.play": "Play",

@@ -15,9 +15,10 @@ import * as keymap from "../src/keymap.ts"
 import * as library from "../src/library.ts"
 import * as overrides from "../src/overrides.ts"
 import * as spoti from "../src/spoti.ts"
+import * as steps from "../src/steps.ts"
 import * as text from "../src/text.ts"
 
-const modules = { commands, cursor, filter, glyphs, input, keymap, library, overrides, spoti, text }
+const modules = { commands, cursor, filter, glyphs, input, keymap, library, overrides, spoti, steps, text }
 
 function loadLibrary(): Record<string, unknown> {
   const source = readFileSync(new URL("../lib/spotify.js", import.meta.url), "utf8")

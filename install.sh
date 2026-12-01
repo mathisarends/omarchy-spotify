@@ -3,7 +3,7 @@
 # Installs spoti and adds the Spotify widget to the Omarchy bar.
 #
 #   bash install.sh               spoti, then the plugin, then connecting
-#   bash install.sh --spoti-only  only spoti (the panel's "Install spoti" button)
+#   bash install.sh --spoti-only  only spoti (the panel's "Install spoti" and "Update spoti" buttons)
 #   bash install.sh --connect     connect your Spotify account (the panel's "Connect Spotify" button)
 #   bash install.sh --speaker     make this computer a Spotify Connect speaker with spotifyd
 #
@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-SPOTI_VERSION="v0.2.0"
+SPOTI_VERSION="v0.3.0"
 SPOTI_REPO="mathisarends/spoti"
 PLUGIN_ID="mathisarends.spotify"
 PLUGIN_URL="https://github.com/mathisarends/omarchy-spotify"
